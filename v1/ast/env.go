@@ -69,7 +69,12 @@ func (env *TypeEnv) GetByValue(v Value) types.Type {
 			static[i] = env.GetByValue(x.Elem(i).Value)
 		}
 
-		return types.NewArray(static, nil)
+		var dynamic types.Type
+		if len(static) == 0 {
+			dynamic = types.A
+		}
+
+		return types.NewArray(static, dynamic)
 
 	case *lazyObj:
 		return env.GetByValue(x.force())
@@ -88,6 +93,10 @@ func (env *TypeEnv) GetByValue(v Value) types.Type {
 			dynamic = types.NewDynamicProperty(env.GetByValue(k.Value), env.GetByValue(v.Value))
 		})
 
+		if len(static) == 0 && dynamic == nil {
+			dynamic = types.NewDynamicProperty(types.A, types.A)
+		}
+
 		return types.NewObject(static, dynamic)
 
 	case *set:
@@ -95,6 +104,9 @@ func (env *TypeEnv) GetByValue(v Value) types.Type {
 		x.Foreach(func(elem *Term) {
 			tpe = types.Or(tpe, env.GetByValue(elem.Value))
 		})
+		if tpe == nil {
+			tpe = types.A
+		}
 		return types.NewSet(tpe)
 
 	// Comprehensions.
